@@ -98,7 +98,7 @@ export default class EncryptionService {
       }
       return this._boltProvider.encodeObject(new EncryptedValue(new Int8Array(cyphertext), profile.profile.name, profile.profile.type, profile.profile.version, typeName, typeProtocolMajor, typeProtocolMinor, metadata))
     } catch (e) {
-      throw newError('Property encryption failed due to internal error, see cause.', '50N42', e as Error)
+      throw newError('Property encryption failed due to internal error. JavaScript obfuscates the cause of cryptographic errors, please ensure your inputs are valid.', '50N42', e as Error)
     }
   }
 
@@ -145,7 +145,7 @@ export default class EncryptionService {
           return new UnsupportedType(`Encrypted<${type.typeName}>`, struct.typeProtocolMajor.toNumber(), struct.typeProtocolMinor.toNumber(), 'Encrypted value was encoded with a driver too old for this driver to read it.')
         }
       } catch (e) {
-        throw newError('Property decryption failed due to internal error, see cause.', '50N42', e as Error)
+        throw newError('Property decryption failed due to internal error. JavaScript obfuscates the cause of cryptographic errors, please ensure you are using the same key and AAD as were used for encryption.', '50N42', e as Error)
       }
     } else {
       throw newError(`Unsupported encryption profile version ${struct.profileVersion.toString()} of profile type ${struct.profileType}.`)
