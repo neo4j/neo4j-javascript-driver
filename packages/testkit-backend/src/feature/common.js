@@ -58,7 +58,6 @@ const features = [
   'Optimization:MinimalResets',
   'Optimization:AuthPipelining',
   'Optimization:HomeDatabaseCache',
-  'Optimization:HomeDbCacheBasicPrincipalIsImpersonatedUser',
   'Detail:NumberIsNumber'
 ]
 

@@ -22,8 +22,8 @@ describe('#unit HomeDatabaseCache', () => {
     const cache = new HomeDatabaseCache(10000)
     cache.set('DEFAULT', 'neo4j')
     expect(cache.get('DEFAULT')).toBe('neo4j')
-    cache.set('basic:hi', 'neo4j')
-    expect(cache.get('basic:hi')).toBe('neo4j')
+    cache.set('impersonated:hi', 'neo4j')
+    expect(cache.get('impersonated:hi')).toBe('neo4j')
   })
 
   it('should cap homeDb size by removing least recently used', async () => {
