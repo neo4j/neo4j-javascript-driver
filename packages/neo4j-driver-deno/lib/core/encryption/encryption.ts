@@ -158,7 +158,7 @@ export default class EncryptionService {
    * @param {string | undefined} profileName name of the profile to get the key manager of, can be omitted if driver is configured with only one encryption profile
    * @returns {EncapsulatedKeyManager} The key manager of the specified profile.
    */
-  keyManager (profileName: string | undefined): EncapsulatedKeyManager {
+  keyManager (profileName?: string): EncapsulatedKeyManager {
     const profile = this._getProfile(profileName)
     return profile.keyManager
   }
@@ -286,7 +286,11 @@ export default class EncryptionService {
   }
 
   private async _decapsulateKey (profile: EncryptionProfile, key: EncapsulatedKeyRecord): Promise<Uint8Array> {
-    const decapsulatedKey = await profile.encapsulationService.decapsulate(key.encapsulation(), key.metadata())
+    const encapsulation = key.encapsulation()
+    if( key == null || encapsulation == null || !(encapsulation instanceof Uint8Array)) {
+      throw newError('Key repository returned a key with invalid encapsulation, ensure your key is correctly stored and retrieved.')
+    }
+    const decapsulatedKey = await profile.encapsulationService.decapsulate(encapsulation, key.metadata())
     if (decapsulatedKey.length !== 32) {
       throw newError(`Expected decapulated key to be 32 bytes, found ${decapsulatedKey.length}`)
     }
