@@ -4,7 +4,7 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^24.12.2",
-    "husky": "8.0.3",
+    "husky": "9.1.7",
     "lerna": "9.0.7",
     "lint-staged": "16.4.0",
     "standard": "17.1.2",
