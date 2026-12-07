@@ -99,10 +99,6 @@ const skippedTests = [
     )
   ),
   skip(
-    'Keeps retrying on commit despite connection being dropped',
-    ifEquals('stub.retry.test_retry.TestRetry.test_disconnect_on_commit')
-  ),
-  skip(
     'Wait clarification about verifyConnectivity behaviour when no reader connection is available',
     ifEndsWith(
       '.test_should_use_initial_router_for_discovery_when_others_unavailable'

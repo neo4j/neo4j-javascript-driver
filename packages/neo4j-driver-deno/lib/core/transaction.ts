@@ -242,7 +242,7 @@ class Transaction {
     return new Promise((resolve, reject) => {
       committed.result.subscribe({
         onCompleted: () => resolve(),
-        onError: (error: any) => reject(error)
+        onError: (error: any) => reject(newError("Error after COMMIT was sent, status of transaction on the server is unknown", undefined, error))
       })
     })
   }
