@@ -246,7 +246,7 @@ class Transaction {
           if (
             error.code != null && (error.code === SERVICE_UNAVAILABLE || error.code === SESSION_EXPIRED)
           ) {
-            reject(newError('Error after COMMIT was sent, status of transaction on the server is unknown', undefined, error))
+            reject(newError('Network error after COMMIT was sent, transaction may or may not be committed and cannot be retried.', undefined, error))
           } else {
             reject(error)
           }
