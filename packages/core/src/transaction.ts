@@ -32,7 +32,7 @@ import {
   CompletedObserver
 } from './internal/observers'
 
-import { newError } from './error'
+import { Neo4jError, newError } from './error'
 import Result from './result'
 import { Query } from './types'
 import { RecordShape } from './record'
@@ -242,7 +242,13 @@ class Transaction {
     return new Promise((resolve, reject) => {
       committed.result.subscribe({
         onCompleted: () => resolve(),
-        onError: (error: any) => reject(newError('Error after COMMIT was sent, status of transaction on the server is unknown', undefined, error))
+        onError: (error: Neo4jError) => {
+          if (error.retryable) {
+            reject(newError('Error after COMMIT was sent, status of transaction on the server is unknown', undefined, error))
+          } else {
+            reject(error)
+          }
+        }
       })
     })
   }
