@@ -32,7 +32,7 @@ import {
   CompletedObserver
 } from './internal/observers.ts'
 
-import { Neo4jError, newError } from './error.ts'
+import { Neo4jError, newError, SERVICE_UNAVAILABLE, SESSION_EXPIRED } from './error.ts'
 import Result from './result.ts'
 import { Query } from './types.ts'
 import { RecordShape } from './record.ts'
@@ -243,7 +243,9 @@ class Transaction {
       committed.result.subscribe({
         onCompleted: () => resolve(),
         onError: (error: Neo4jError) => {
-          if(error.retryable === true) {
+          if (
+            error.code != null && (error.code === SERVICE_UNAVAILABLE || error.code === SESSION_EXPIRED)
+          ) {
             reject(newError('Error after COMMIT was sent, status of transaction on the server is unknown', undefined, error))
           } else {
             reject(error)

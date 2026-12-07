@@ -32,7 +32,7 @@ import {
   CompletedObserver
 } from './internal/observers'
 
-import { Neo4jError, newError } from './error'
+import { Neo4jError, newError, SERVICE_UNAVAILABLE, SESSION_EXPIRED } from './error'
 import Result from './result'
 import { Query } from './types'
 import { RecordShape } from './record'
@@ -243,8 +243,10 @@ class Transaction {
       committed.result.subscribe({
         onCompleted: () => resolve(),
         onError: (error: Neo4jError) => {
-          if (error.retryable) {
-            reject(newError('Error after COMMIT was sent, status of transaction on the server is unknown', undefined, error))
+          if (
+            error.code != null && (error.code === SERVICE_UNAVAILABLE || error.code === SESSION_EXPIRED)
+          ) {
+            reject(newError('Network error after COMMIT was sent, transaction may or may not be committed and cannot be retried.', undefined, error))
           } else {
             reject(error)
           }
