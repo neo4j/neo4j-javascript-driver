@@ -51,7 +51,7 @@ export default class HttpConnection extends Connection {
     private _id: number
     private _errorHandler: (error: Error & { code: string, retryable: boolean }) => Error
     private _open: boolean
-    private _currentTx: { id: string, affinity?: string, host?: string, expires: Date,  database: string } | undefined
+    private _currentTx: { id?: string, affinity?: string, host?: string, expires?: Date,  database: string } | undefined
     private _workPipe: Pipe
     private _version: string
 
@@ -157,6 +157,9 @@ export default class HttpConnection extends Connection {
 
 
     beginTransaction(config: BeginTransactionConfig): internal.observer.ResultStreamObserver {
+        this._currentTx = {
+            database: config?.database!,
+        }
         if (config?.database == null && this._currentTx?.database == null) {
             throw newError("providing a database name is mandatory when using Query API")
         }
@@ -166,7 +169,6 @@ export default class HttpConnection extends Connection {
             beforeError: config.beforeError,
             highRecordWatermark: Number.MAX_SAFE_INTEGER,
             lowRecordWatermark: Number.MIN_SAFE_INTEGER,
-            // @ts-expect-error if these were undefined we'd have thrown.
             database: config?.database || this._currentTx?.database
           })
         observer.prepareToHandleSingleResponse()
@@ -360,7 +362,7 @@ export default class HttpConnection extends Connection {
         edition: string
         api_versions: string[]
     }> {
-        return await fetch(`${scheme}://${address.asHostPort()}${path ?? ''}`, {
+        return await fetch(`${scheme}://${address.asHostPort()}${path ?? ''}` + '/', {
             headers: {
                 Accept: 'application/json',
             }
