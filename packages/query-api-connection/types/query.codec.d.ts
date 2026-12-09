@@ -29,6 +29,9 @@ export type RawQuerySuccessResponse = {
     queryPlan?: ProfiledQueryPlan;
     notifications?: NotificationShape[];
     [str: string]: unknown;
+    queryType?: string;
+    resultAvailableAfter?: number;
+    resultConsumedAfter?: number;
 };
 export type RawQueryFailuresResponse = {
     errors: RawQueryError[];

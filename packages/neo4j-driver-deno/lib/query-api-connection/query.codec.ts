@@ -35,6 +35,9 @@ export type RawQuerySuccessResponse = {
     queryPlan?: ProfiledQueryPlan
     notifications?: NotificationShape[]
     [str: string]: unknown
+    queryType?: string
+    resultAvailableAfter?: number
+    resultConsumedAfter?: number
 }
 
 
@@ -156,7 +159,10 @@ class QuerySuccessResponseCodec extends QueryResponseCodec {
             notifications: this._response.notifications,
             server: {
                 version: this._serverVersion
-            }
+            },
+            queryType: _processQueryType(this._response.queryType),
+            resultAvailableAfter: this._response.resultAvailableAfter,
+            resultConsumedAfter: this._response.resultConsumedAfter
         }
     }
 
@@ -241,17 +247,10 @@ class QueryJsonlResponseCodec extends QueryResponseCodec {
             server: {
                 version: this._serverVersion
             },
-            queryType: this._processQueryType(event._body.queryType),
+            queryType: _processQueryType(event._body.queryType),
             resultAvailableAfter: event._body.resultAvailableAfter,
             resultConsumedAfter: event._body.resultConsumedAfter
         }
-    }
-
-    private _processQueryType(queryType?: string): string | undefined {
-        if (queryType && ["r", "w", "rw", "s"].includes(queryType)) {
-            return queryType
-        }
-        throw newError(`Invalid query type: ${queryType}`, error.PROTOCOL_ERROR)
     }
 
     async *stream(): AsyncGenerator<any[]> { 
@@ -473,4 +472,11 @@ function toHexString (byteArray: Int8Array) {
       string += (('0' + uint[i].toString(16) + ' ').slice(-3))
     }
     return string.slice(0, -1)
-  }
+}
+
+function _processQueryType(queryType?: string): string | undefined {
+    if (queryType  == null || ["r", "w", "rw", "s"].includes(queryType)) {
+        return queryType
+    }
+    throw newError(`Invalid query type: ${queryType}`, error.PROTOCOL_ERROR)
+}
