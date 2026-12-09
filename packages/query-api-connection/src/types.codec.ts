@@ -242,7 +242,7 @@ class TypedJsonCodecV10 extends TypedJsonCodec {
         // 12:50:35.556+01:00
         // 12:50:35+01:00
         // 12:50:35Z
-        const [hourStr, minuteString, secondNanosecondAndOffsetString, offsetMinuteString] = value.split(':')
+        const [hourStr, minuteString, secondNanosecondAndOffsetString, offsetMinuteString, offsetSecondString] = value.split(':')
         let [secondStr, nanosecondAndOffsetString] = secondNanosecondAndOffsetString.split('.')
         let [nanosecondString, offsetHourString, isPositive, hasOffset]: [string, string, boolean, boolean] = ['0', '0', true, true]
 
@@ -276,7 +276,7 @@ class TypedJsonCodecV10 extends TypedJsonCodec {
         const nanosecond = nanosecondString === undefined ? int(0) : int((nanosecondString).padEnd(9, '0'))
 
         if (hasOffset) {
-            const timeZoneOffsetInSeconds = int(offsetHourString).multiply(60).add(int(offsetMinuteString ?? '0')).multiply(60).multiply(isPositive ? 1 : -1)
+            const timeZoneOffsetInSeconds = int(offsetHourString).multiply(60).add(int(offsetMinuteString ?? '0')).multiply(60).add(int(offsetSecondString ?? '0')).multiply(isPositive ? 1 : -1)
 
             return new Time(
                 this._decodeInteger(hourStr),
