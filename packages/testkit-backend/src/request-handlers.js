@@ -431,7 +431,8 @@ export function StartTest (_, context, { testName }, wire) {
 
 export function StartSubTest (_, context, { testName, subtestArguments }, wire) {
   if (testName === 'neo4j.datatypes.test_temporal_types.TestDataTypes.test_date_time_cypher_created_tz_id') {
-    if (subtestArguments.tz_id instanceof String && subtestArguments.tz_id.includes('SystemV')) {
+    console.log(subtestArguments.tz_id)
+    if (typeof subtestArguments.tz_id === 'string' && subtestArguments.tz_id.includes('SystemV')) {
       // broken on 5.26 servers http
       return wire.writeResponse(responses.SkipTest({ reason: `Unsupported tzid: ${subtestArguments.tz_id}` }))
     }
