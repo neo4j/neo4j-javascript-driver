@@ -240,8 +240,18 @@ class QueryJsonlResponseCodec extends QueryResponseCodec {
             notifications: event._body.notifications,
             server: {
                 version: this._serverVersion
-            }
+            },
+            queryType: this._processQueryType(event._body.queryType),
+            resultAvailableAfter: event._body.resultAvailableAfter,
+            resultConsumedAfter: event._body.resultConsumedAfter
         }
+    }
+
+    private _processQueryType(queryType?: string): string | undefined {
+        if (queryType && ["r", "w", "rw", "s"].includes(queryType)) {
+            return queryType
+        }
+        throw newError(`Invalid query type: ${queryType}`, error.PROTOCOL_ERROR)
     }
 
     async *stream(): AsyncGenerator<any[]> { 

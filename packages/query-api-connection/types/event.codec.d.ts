@@ -34,6 +34,9 @@ export type SummaryEvent = {
         bookmarks?: string[];
         profiledQueryPlan?: ProfiledQueryPlan;
         queryPlan?: ProfiledQueryPlan;
+        queryType?: string;
+        resultAvailableAfter?: number;
+        resultConsumedAfter?: number;
     };
 };
 export type ErrorEvent = {
