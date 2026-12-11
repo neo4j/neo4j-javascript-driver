@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
-import { error, newError, types } from 'neo4j-driver-core'
+import { types } from 'neo4j-driver-core'
 import { BeginTransactionConfig } from 'neo4j-driver-core'
 import { NEO4J_QUERY_CONTENT_TYPE, encodeAuthToken, encodeTransactionBody } from './codec'
+import errorFromResponse from './internal/error'
 
 export type BeginTransactionRequestCodecConfig = Pick<BeginTransactionConfig, 'bookmarks' | 'txConfig' | 'mode' | 'impersonatedUser'>
 export type CommitTransactionRequestCodecConfig = {}
@@ -89,18 +90,13 @@ export class BeginTransactionResponseCodec {
     static of(
         config: types.InternalConfig,
         contentType: string,
-        response: RawBeginTransactionResponse): BeginTransactionResponseCodec {
-        if (isSuccess(response)) {
+        response: RawBeginTransactionResponse,
+        ok: boolean): BeginTransactionResponseCodec {
+        if (isSuccess(response, ok)) {
             return new BeginTransactionSuccessResponseCodec(config, response)
         }
 
-        return new BeginTransactionFailureResponseCodec(response.errors?.length > 0 ?
-            newError(
-                response.errors[0].message,
-                // TODO: REMOVE THE ?? AND .ERROR WHEN SERVER IS FIXED
-                response.errors[0].code ?? response.errors[0].error
-            ) :
-            newError('Server replied an empty error response', error.PROTOCOL_ERROR))
+        return new BeginTransactionFailureResponseCodec(errorFromResponse(response, 'Server replied an empty error response'))
 
     }
 
@@ -211,18 +207,13 @@ export class CommitTransactionResponseCodec {
     static of(
         config: types.InternalConfig,
         contentType: string,
-        response: RawCommitTransactionResponse): CommitTransactionResponseCodec {
-        if (isCommitSuccess(response)) {
+        response: RawCommitTransactionResponse,
+        ok: boolean): CommitTransactionResponseCodec {
+        if (isCommitSuccess(response, ok)) {
             return new CommitTransactionSuccessResponseCodec(config, response)
         }
 
-        return new CommitTransactionFailureResponseCodec(response.errors?.length > 0 ?
-            newError(
-                response.errors[0].message,
-                // TODO: REMOVE THE ?? AND .ERROR WHEN SERVER IS FIXED
-                response.errors[0].code ?? response.errors[0].error
-            ) :
-            newError('Server replied an empty error response', error.PROTOCOL_ERROR))
+        return new CommitTransactionFailureResponseCodec(errorFromResponse(response, 'Server replied an empty error response'))
 
     }
 
@@ -310,18 +301,13 @@ export class RollbackTransactionResponseCodec {
     static of(
         config: types.InternalConfig,
         contentType: string,
-        response: RawRollbackTransactionResponse): RollbackTransactionResponseCodec {
-        if (isRollbackSuccess(response)) {
+        response: RawRollbackTransactionResponse,
+        ok: boolean): RollbackTransactionResponseCodec {
+        if (isRollbackSuccess(response, ok)) {
             return new RollbackTransactionSuccessResponseCodec(config, response)
         }
 
-        return new RollbackTransactionFailureResponseCodec(response.errors?.length > 0 ?
-            newError(
-                response.errors[0].message,
-                // TODO: REMOVE THE ?? AND .ERROR WHEN SERVER IS FIXED
-                response.errors[0].code ?? response.errors[0].error
-            ) :
-            newError('Server replied an empty error response', error.PROTOCOL_ERROR))
+        return new RollbackTransactionFailureResponseCodec(errorFromResponse(response, 'Server replied an empty error response'))
 
     }
 
@@ -365,25 +351,25 @@ class RollbackTransactionFailureResponseCodec extends RollbackTransactionRespons
     }
 }
 
-function isSuccess(obj: RawBeginTransactionResponse): obj is RawBeginTransactionSuccessResponse {
+function isSuccess(obj: RawBeginTransactionResponse, ok: boolean): obj is RawBeginTransactionSuccessResponse {
     // @ts-expect-error
-    if (obj.errors != null) {
+    if (obj.errors != null || !ok) {
         return false
     }
     return true
 }
 
-function isCommitSuccess(obj: RawCommitTransactionResponse): obj is RawCommitTransactionSuccessResponse {
+function isCommitSuccess(obj: RawCommitTransactionResponse, ok: boolean): obj is RawCommitTransactionSuccessResponse {
     // @ts-expect-error
-    if (obj.errors != null) {
+    if (obj.errors != null || !ok) {
         return false
     }
     return true
 }
 
-function isRollbackSuccess(obj: RawRollbackTransactionResponse): obj is RawRollbackTransactionSuccessResponse {
+function isRollbackSuccess(obj: RawRollbackTransactionResponse, ok: boolean): obj is RawRollbackTransactionSuccessResponse {
     // @ts-expect-error
-    if (obj.errors != null) {
+    if (obj.errors != null || !ok) {
         return false
     }
     return true

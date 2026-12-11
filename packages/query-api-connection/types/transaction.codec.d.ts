@@ -48,7 +48,7 @@ export declare class BeginTransactionRequestCodec {
     get body(): Record<string, unknown>;
 }
 export declare class BeginTransactionResponseCodec {
-    static of(config: types.InternalConfig, contentType: string, response: RawBeginTransactionResponse): BeginTransactionResponseCodec;
+    static of(config: types.InternalConfig, contentType: string, response: RawBeginTransactionResponse, ok: boolean): BeginTransactionResponseCodec;
     get error(): Error | undefined;
     get id(): string;
     get expires(): Date;
@@ -69,7 +69,7 @@ export declare class CommitTransactionRequestCodec {
     get authorization(): string;
 }
 export declare class CommitTransactionResponseCodec {
-    static of(config: types.InternalConfig, contentType: string, response: RawCommitTransactionResponse): CommitTransactionResponseCodec;
+    static of(config: types.InternalConfig, contentType: string, response: RawCommitTransactionResponse, ok: boolean): CommitTransactionResponseCodec;
     get error(): Error | undefined;
     get meta(): Record<string, unknown>;
 }
@@ -88,7 +88,7 @@ export declare class RollbackTransactionRequestCodec {
     get authorization(): string;
 }
 export declare class RollbackTransactionResponseCodec {
-    static of(config: types.InternalConfig, contentType: string, response: RawRollbackTransactionResponse): RollbackTransactionResponseCodec;
+    static of(config: types.InternalConfig, contentType: string, response: RawRollbackTransactionResponse, ok: boolean): RollbackTransactionResponseCodec;
     get error(): Error | undefined;
     get meta(): Record<string, unknown>;
 }

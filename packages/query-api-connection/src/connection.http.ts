@@ -18,7 +18,7 @@
 import { Connection, types, internal, newError, ProtocolVersion } from 'neo4j-driver-core'
 import { BeginTransactionConfig, CommitTransactionConfig, RunQueryConfig } from 'neo4j-driver-core'
 import { ResultStreamObserver } from './stream-observers'
-import { QueryRequestCodec, QueryResponseCodec, RawQueryResponse } from './query.codec'
+import { QueryRequestCodec, QueryResponseCodec } from './query.codec'
 import { BeginTransactionRequestCodec, RawBeginTransactionResponse, BeginTransactionResponseCodec, CommitTransactionRequestCodec, RawCommitTransactionResponse, CommitTransactionResponseCodec, RollbackTransactionRequestCodec, RawRollbackTransactionResponse, RollbackTransactionResponseCodec } from './transaction.codec'
 import Pipe from './lang/pipe'
 
@@ -73,9 +73,7 @@ export default class HttpConnection extends Connection {
     }
 
     run(query: string, parameters?: Record<string, unknown> | undefined, config?: RunQueryConfig | undefined): internal.observer.ResultStreamObserver {
-        if (config?.database == null && this._currentTx?.database == null) {
-            throw newError("providing a database name is mandatory when using Query API")
-        }
+        validateDatabaseName(config?.database ?? this._currentTx?.database)
         const observer = new ResultStreamObserver({
             highRecordWatermark: config?.highRecordWatermark ?? Number.MAX_SAFE_INTEGER,
             lowRecordWatermark: config?.lowRecordWatermark ?? Number.MIN_SAFE_INTEGER,
@@ -94,6 +92,7 @@ export default class HttpConnection extends Connection {
         )
 
         const abortController = this._newAbortController()
+        console.log(JSON.stringify(requestCodec.body))
 
         this._workPipe.attach(async () => {
             const request: RequestInit & { url: string } = {
@@ -160,9 +159,7 @@ export default class HttpConnection extends Connection {
         this._currentTx = {
             database: config?.database!,
         }
-        if (config?.database == null && this._currentTx?.database == null) {
-            throw newError("providing a database name is mandatory when using Query API")
-        }
+        validateDatabaseName(config?.database)
         const observer = new ResultStreamObserver({
             server: this._address,
             afterComplete: config?.afterComplete,
@@ -196,12 +193,13 @@ export default class HttpConnection extends Connection {
             const res = await fetch(request.url, request) 
             const {
                 body: rawBeginTransactionResponse,
-                headers: [contentType, affinity]
+                headers: [contentType, affinity],
+                ok
             } = await readBodyAndReaders<RawBeginTransactionResponse>(request.url, res, 'content-type', this._sessionAffinityHeader)
 
             this._log?.debug(`${this} RESPONSE: { body: ${JSON.stringify(rawBeginTransactionResponse)}, headers: { content-type: ${contentType}, ${this._sessionAffinityHeader}: ${affinity} }}`);
             
-            const codec = BeginTransactionResponseCodec.of(this._config, contentType ?? '', rawBeginTransactionResponse);
+            const codec = BeginTransactionResponseCodec.of(this._config, contentType ?? '', rawBeginTransactionResponse, ok);
 
             if (codec.error != null) {
                 throw codec.error
@@ -262,12 +260,13 @@ export default class HttpConnection extends Connection {
             const res = await fetch(request.url, request)
             const {
                 body: rawCommitTransactionResponse,
-                headers: [contentType]
+                headers: [contentType],
+                ok
             } = await readBodyAndReaders<RawCommitTransactionResponse>(request.url, res, 'contentType')
 
             this._log?.debug(`${this} RESPONSE: { body: ${JSON.stringify(rawCommitTransactionResponse)}, headers: { content-type: ${contentType} }}`);
             
-            const codec = CommitTransactionResponseCodec.of(this._config, contentType ?? '', rawCommitTransactionResponse);
+            const codec = CommitTransactionResponseCodec.of(this._config, contentType ?? '', rawCommitTransactionResponse, ok);
 
             if (codec.error) {
                 throw codec.error
@@ -320,12 +319,13 @@ export default class HttpConnection extends Connection {
                 body: rawRollbackTransactionResponse,
                 headers: [
                     contentType
-                ]
+                ],
+                ok
             } = await readBodyAndReaders<RawRollbackTransactionResponse>(request.url, res, 'content-type')
 
             this._log?.debug(`${this} RESPONSE: { body: ${JSON.stringify(rawRollbackTransactionResponse)}, headers: { content-type: ${contentType} }}`);
             
-            const codec = RollbackTransactionResponseCodec.of(this._config, contentType ?? '', rawRollbackTransactionResponse);
+            const codec = RollbackTransactionResponseCodec.of(this._config, contentType ?? '', rawRollbackTransactionResponse, ok);
 
             if (codec.error) {
                 throw codec.error
@@ -370,7 +370,7 @@ export default class HttpConnection extends Connection {
             .then(async (res) => (await res.json()) as Record<string, string | string[]>)
             .then(json => {
                 if (typeof json.query !== 'string') {
-                    throw new Error('Query API is not available')
+                    throw newError('Query API is not available')
                 }
                 const query = json.query.endsWith('/') ? json.query.substring(0, json.query.length - 1) : json.query
                 return { 
@@ -459,15 +459,22 @@ export default class HttpConnection extends Connection {
     }
 }
 
-async function readBodyAndReaders<T extends Record<string, unknown>> (url: string, response: Response, ...headers: string[]): Promise<{ body: T, headers: (string | null)[]}> {
+async function readBodyAndReaders<T extends Record<string, unknown>> (url: string, response: Response, ...headers: string[]): Promise<{ body: T, headers: (string | null)[], ok: boolean }> {
     try {
         const text = await response.text()
         
         return {
             body: text !== '' ? JSON.parse(text) : {},
-            headers: headers.map(header => response.headers.get(header))
+            headers: headers.map(header => response.headers.get(header)),
+            ok: response.ok
         }        
     } catch (error: any) {
         throw newError(`Failure accessing "${url}"`, 'ServiceUnavailable', error)
+    }
+}
+
+function validateDatabaseName(database?: string) {
+    if (!database || typeof database !== 'string' || !/^[a-zA-Z0-9.-]{3,}$/.test(database)) {
+        throw newError(`Invalid database name provided for query api: "${database}"`)
     }
 }

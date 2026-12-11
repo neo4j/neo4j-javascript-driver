@@ -46,16 +46,7 @@ export default function CypherNativeBinders (neo4j) {
         if (Number.isInteger(x)) {
           return valueResponse('CypherInt', x)
         }
-        if (Number.isNaN(x)) {
-          return valueResponse('CypherFloat', 'NaN')
-        }
-        if (x === Infinity) {
-          return valueResponse('CypherFloat', '+Infinity')
-        }
-        if (x === -Infinity) {
-          return valueResponse('CypherFloat', '-Infinity')
-        }
-        return valueResponse('CypherFloat', x)
+        return valueResponse('CypherFloat', getFloatRepresentation(x))
       case 'bigint':
         return valueResponse('CypherInt', neo4j.int(x).toNumber())
       case 'string':
@@ -182,9 +173,9 @@ export default function CypherNativeBinders (neo4j) {
       }
       return structResponse('CypherPoint', {
         system,
-        x: x.x,
-        y: x.y,
-        z: x.z == null ? undefined : x.z
+        x: getFloatRepresentation(x.x),
+        y: getFloatRepresentation(x.y),
+        z: x.z == null ? undefined : getFloatRepresentation(x.z)
       })
     }
 
@@ -235,18 +226,7 @@ export default function CypherNativeBinders (neo4j) {
       case 'CypherInt':
         return BigInt(data.value)
       case 'CypherFloat':
-        if (typeof data.value === 'string') {
-          if (data.value === 'NaN') {
-            return NaN
-          }
-          if (data.value === '+Infinity') {
-            return Infinity
-          }
-          if (data.value === '-Infinity') {
-            return -Infinity
-          }
-        }
-        return data.value
+        return parseNumber(data.value)
       case 'CypherNull':
         return data.value
       case 'CypherBool':
@@ -313,15 +293,15 @@ export default function CypherNativeBinders (neo4j) {
       case 'CypherPoint':
         if (data.system === 'wgs84') {
           if (data.z != null) {
-            return new neo4j.Point(WGS_84_3D_CRS_CODE, data.x, data.y, data.z)
+            return new neo4j.Point(WGS_84_3D_CRS_CODE, parseNumber(data.x), parseNumber(data.y), parseNumber(data.z))
           } else {
-            return new neo4j.Point(WGS_84_2D_CRS_CODE, data.x, data.y)
+            return new neo4j.Point(WGS_84_2D_CRS_CODE, parseNumber(data.x), parseNumber(data.y))
           }
         } else if (data.system === 'cartesian') {
           if (data.z != null) {
-            return new neo4j.Point(CARTESIAN_3D_CRS_CODE, data.x, data.y, data.z)
+            return new neo4j.Point(CARTESIAN_3D_CRS_CODE, parseNumber(data.x), parseNumber(data.y), parseNumber(data.z))
           } else {
-            return new neo4j.Point(CARTESIAN_2D_CRS_CODE, data.x, data.y)
+            return new neo4j.Point(CARTESIAN_2D_CRS_CODE, parseNumber(data.x), parseNumber(data.y))
           }
         }
         throw new Error(`Unknown Point system '${data.system}'`)
@@ -466,6 +446,34 @@ export default function CypherNativeBinders (neo4j) {
     dataview.setInt16(0, 1000, true)
     const typeArray = new Int16Array(dataview.buffer)
     return typeArray[0] === 1000
+  }
+
+  function parseNumber (value) {
+    if (typeof value === 'string') {
+      if (value === 'NaN') {
+        return NaN
+      }
+      if (value === '+Infinity') {
+        return Infinity
+      }
+      if (value === '-Infinity') {
+        return -Infinity
+      }
+    }
+    return value
+  }
+
+  function getFloatRepresentation (x) {
+    if (Number.isNaN(x)) {
+      return 'NaN'
+    }
+    if (x === Infinity) {
+      return '+Infinity'
+    }
+    if (x === -Infinity) {
+      return '-Infinity'
+    }
+    return x
   }
 
   this.valueResponse = valueResponse

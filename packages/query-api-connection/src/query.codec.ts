@@ -21,6 +21,7 @@ import TypedJsonCodec, { Counters, NotificationShape, ProfiledQueryPlan, RawQuer
 import { Event, HeaderEvent, QueryApiEventTransformer, SummaryEvent } from './event.codec'
 import { TransformStream, TextDecoderStream } from './node/stream'
 import LineTransformer from './lang/line.transformer'
+import errorFromResponse from './internal/error'
 
 export type RawQueryData = {
     fields: string[]
@@ -81,7 +82,7 @@ export class QueryResponseCodec {
         try {
             const text = await response.text()
             const body = text !== '' ? JSON.parse(text) : {};
-            return QueryResponseCodec.of(config, contentType, body, serverVersion);
+            return QueryResponseCodec.of(config, contentType, body, serverVersion, response.ok);
         } catch (error) {
             throw newError(`Failure accessing "${url}"`, 'ServiceUnavailable', error as Error)
         }
@@ -91,9 +92,11 @@ export class QueryResponseCodec {
         config: types.InternalConfig,
         contentType: string,
         response: RawQueryResponse,
-        serverVersion: string): QueryResponseCodec {
-
-        if (isSuccess(response)) {
+        serverVersion: string,
+        ok: boolean): QueryResponseCodec {
+        
+        console.log('Response:', response, "ok:", ok)
+        if (isSuccess(response, ok)) {
             if (contentType === NEO4J_QUERY_CONTENT_TYPE) {
                 return new QuerySuccessResponseCodec(TypedJsonCodec.of(contentType, config), response, serverVersion)
             }
@@ -103,13 +106,7 @@ export class QueryResponseCodec {
             ))
         }
 
-        return new QueryFailureResponseCodec(response.errors?.length > 0 ?
-            newError(
-                response.errors[0].message,
-                // TODO: REMOVE THE ?? AND .ERROR WHEN SERVER IS FIXED
-                response.errors[0].code ?? response.errors[0].error
-            ) :
-            newError('Server replied an empty error response', error.PROTOCOL_ERROR))
+        return new QueryFailureResponseCodec(errorFromResponse(response, 'Server replied an empty error response'))
     }
 
     get keys(): string[] | Promise<string[]> {
@@ -160,9 +157,9 @@ class QuerySuccessResponseCodec extends QueryResponseCodec {
             server: {
                 version: this._serverVersion
             },
-            queryType: _processQueryType(this._response.queryType),
-            resultAvailableAfter: this._response.resultAvailableAfter,
-            resultConsumedAfter: this._response.resultConsumedAfter
+            type: _processQueryType(this._response.queryType),
+            result_available_after: this._response.resultAvailableAfter,
+            result_consumed_after: this._response.resultConsumedAfter
         }
     }
 
@@ -247,7 +244,7 @@ class QueryJsonlResponseCodec extends QueryResponseCodec {
             server: {
                 version: this._serverVersion
             },
-            queryType: _processQueryType(event._body.queryType),
+            type: _processQueryType(event._body.queryType),
             resultAvailableAfter: event._body.resultAvailableAfter,
             resultConsumedAfter: event._body.resultConsumedAfter
         }
@@ -458,8 +455,9 @@ function isIterable<T extends unknown = unknown>(obj: unknown): obj is Iterable<
     return typeof obj[Symbol.iterator] === 'function'
 }
 
-function isSuccess(obj: RawQueryResponse): obj is RawQuerySuccessResponse {
-    if (obj.errors != null) {
+function isSuccess(obj: RawQueryResponse, ok: boolean): obj is RawQuerySuccessResponse {
+    console.log(JSON.stringify(obj))
+    if (obj.errors != null || !ok) {
         return false
     }
     return true

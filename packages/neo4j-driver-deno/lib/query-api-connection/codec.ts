@@ -28,7 +28,8 @@ export function encodeAuthToken(auth: types.AuthToken): string {
         case 'bearer':
             return `Bearer ${auth.credentials}`
         case 'basic':
-            return `Basic ${btoa(`${auth.principal}:${auth.credentials}`)}`
+            validateBasicAuthToken(auth)
+            return `Basic ${btoa(unescape(encodeURIComponent(`${auth.principal}:${auth.credentials}`)))}`
         default:
             throw new Error(`Authorization scheme "${auth.scheme}" is not supported.`)
     }
@@ -55,4 +56,13 @@ export function encodeTransactionBody (config?: Pick<BeginTransactionConfig, 'bo
     }
 
     return body
+}
+
+function validateBasicAuthToken(auth: types.AuthToken): void {
+    if (!auth.principal || !auth.credentials) {
+        throw new Error('Basic auth requires both username and password.')
+    }
+    if (auth.principal.includes(':')) {
+        throw new Error('Basic auth username cannot contain a colon.')
+    }
 }

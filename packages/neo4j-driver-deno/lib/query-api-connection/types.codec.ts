@@ -505,7 +505,7 @@ class TypedJsonCodecV10 extends TypedJsonCodec {
 
         const [__, coordinatesString] = splittedOnSeparator[1].split('(')
         const [x, y, z] = coordinatesString.substring(0, coordinatesString.length - 1).split(" ").filter(c => c != null).map(parseFloat)
-
+        console.log(x, y, z)
         return new Point(
             srid,
             x,
