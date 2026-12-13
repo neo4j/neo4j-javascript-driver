@@ -603,6 +603,89 @@ describe('#unit Pool', () => {
     })
   })
 
+  it('should reject queued acquire requests when closed', async () => {
+    let counter = 0
+
+    const address1 = ServerAddress.fromUrl('bolt://localhost:7687')
+    const address2 = ServerAddress.fromUrl('bolt://localhost:7688')
+
+    const pool = new Pool<Resource>({
+      create: async (_, server, release) =>
+        await Promise.resolve(new Resource(server, counter++, release)),
+      destroy: async res => {
+        res.destroyed = true
+        return await Promise.resolve()
+      },
+      config: new PoolConfig(1, 1000)
+    })
+
+    // Fill the pool for both addresses and queue requests for each of them
+    const r1 = await pool.acquire({}, address1)
+    const r2 = await pool.acquire({}, address2)
+    const pending1 = pool.acquire({}, address1)
+    const pending2 = pool.acquire({}, address1)
+    const pending3 = pool.acquire({}, address2)
+    const rejections = [pending1, pending2, pending3].map(pending =>
+      expect(pending).rejects.toMatchObject({
+        message: expect.stringMatching('Pool is closed')
+      })
+    )
+
+    // Let the requests get back in the queue
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expectNumberOfAcquisitionRequests(pool, address1, 2)
+    expectNumberOfAcquisitionRequests(pool, address2, 1)
+
+    // Purging a key doesn't drop its queued requests, they still have to be rejected by close
+    await pool.purge(address2)
+    expectNumberOfAcquisitionRequests(pool, address2, 1)
+
+    await pool.close()
+
+    // The requests failed with the pool closed error, not with the acquisition timeout
+    await Promise.all(rejections)
+    expectNoPendingAcquisitionRequests(pool)
+
+    // Releasing the active resources after the pool is closed doesn't leave anything behind
+    await r1.close()
+    await r2.close()
+
+    expect(r1.destroyed).toBeTruthy()
+    expect(r2.destroyed).toBeTruthy()
+    expectNoPendingAcquisitionRequests(pool)
+  })
+
+  it('should reject an acquire request which was being processed when the pool was closed', async () => {
+    let counter = 0
+
+    const address = ServerAddress.fromUrl('bolt://localhost:7687')
+
+    const pool = new Pool<Resource>({
+      create: async (_, server, release) =>
+        await Promise.resolve(new Resource(server, counter++, release)),
+      destroy: async res => {
+        res.destroyed = true
+        return await Promise.resolve()
+      },
+      config: new PoolConfig(1, 1000)
+    })
+
+    // Fill the pool
+    await pool.acquire({}, address)
+
+    // The request is taken out of the queue to be processed, but it can't be served
+    // since the pool is full. Close the pool before the request gets back in the queue.
+    const pending = pool.acquire({}, address)
+    const rejection = expect(pending).rejects.toMatchObject({
+      message: expect.stringMatching('Pool is closed')
+    })
+    const closing = pool.close()
+
+    await rejection
+    await closing
+    expectNoPendingAcquisitionRequests(pool)
+  })
+
   it('purges keys other than the ones to keep', async () => {
     let counter = 0
 
