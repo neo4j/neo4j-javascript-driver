@@ -98,7 +98,7 @@ describe('#unit EncryptionService', () => {
     expect(persistedAAD).toEqual('hello')
     const explicitAAD = await enc.decrypt({ ciphertext: encValue, aad: input })
     expect(explicitAAD).toEqual('hello')
-    expect(async () => await enc.decrypt({ ciphertext: encValue })).rejects.toThrow('Property decryption failed due to internal error, see cause.')
+    expect(async () => await enc.decrypt({ ciphertext: encValue })).rejects.toThrow('Property decryption failed due to internal error - Please ensure you are using the same key and AAD as were used for encryption.')
   })
 
   it('Should not keep deleted key in cache', async () => {
@@ -109,7 +109,7 @@ describe('#unit EncryptionService', () => {
     const encValue = await enc.encrypt({ value: 'hello', keyOptions: { alias: 'test' } })
     await enc.decrypt({ ciphertext: encValue })
     await enc.keyManager('main').deleteById(key.id())
-    expect(async () => await enc.decrypt({ ciphertext: encValue })).rejects.toThrow('Property decryption failed due to internal error, see cause.')
+    expect(async () => await enc.decrypt({ ciphertext: encValue })).rejects.toThrow('Property decryption failed due to internal error - Please ensure you are using the same key and AAD as were used for encryption.')
   }, 60000)
 
   it('Should not keep deleted alias in index', async () => {

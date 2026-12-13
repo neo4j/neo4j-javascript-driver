@@ -475,6 +475,7 @@ const forExport = {
   LocalKeyEncapsulationService,
   localKeyEncapsulationService,
   EncapsulatedKeyRecordRepository,
+  EncapsulatedKeyRecord,
   EnvelopeEncryptionProfile
 }
 

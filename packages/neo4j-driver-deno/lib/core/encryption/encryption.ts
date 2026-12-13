@@ -98,7 +98,7 @@ export default class EncryptionService {
       }
       return this._boltProvider.encodeObject(new EncryptedValue(new Int8Array(cyphertext), profile.profile.name, profile.profile.type, profile.profile.version, typeName, typeProtocolMajor, typeProtocolMinor, metadata))
     } catch (e) {
-      throw newError('Property encryption failed due to internal error, see cause.', '50N42', e as Error)
+      throw newError('Property encryption failed due to internal error - Please ensure your inputs are valid.', '50N42', e as Error)
     }
   }
 
@@ -145,7 +145,7 @@ export default class EncryptionService {
           return new UnsupportedType(`Encrypted<${type.typeName}>`, struct.typeProtocolMajor.toNumber(), struct.typeProtocolMinor.toNumber(), 'Encrypted value was encoded with a driver too old for this driver to read it.')
         }
       } catch (e) {
-        throw newError('Property decryption failed due to internal error, see cause.', '50N42', e as Error)
+        throw newError('Property decryption failed due to internal error - Please ensure you are using the same key and AAD as were used for encryption.', '50N42', e as Error)
       }
     } else {
       throw newError(`Unsupported encryption profile version ${struct.profileVersion.toString()} of profile type ${struct.profileType}.`)
@@ -158,7 +158,7 @@ export default class EncryptionService {
    * @param {string | undefined} profileName name of the profile to get the key manager of, can be omitted if driver is configured with only one encryption profile
    * @returns {EncapsulatedKeyManager} The key manager of the specified profile.
    */
-  keyManager (profileName: string | undefined): EncapsulatedKeyManager {
+  keyManager (profileName?: string): EncapsulatedKeyManager {
     const profile = this._getProfile(profileName)
     return profile.keyManager
   }
@@ -286,7 +286,11 @@ export default class EncryptionService {
   }
 
   private async _decapsulateKey (profile: EncryptionProfile, key: EncapsulatedKeyRecord): Promise<Uint8Array> {
-    const decapsulatedKey = await profile.encapsulationService.decapsulate(key.encapsulation(), key.metadata())
+    const encapsulation = key.encapsulation()
+    if( key == null || encapsulation == null || !(encapsulation instanceof Uint8Array)) {
+      throw newError('Key repository returned a key with invalid encapsulation, ensure your key is correctly stored and retrieved.')
+    }
+    const decapsulatedKey = await profile.encapsulationService.decapsulate(encapsulation, key.metadata())
     if (decapsulatedKey.length !== 32) {
       throw newError(`Expected decapulated key to be 32 bytes, found ${decapsulatedKey.length}`)
     }
