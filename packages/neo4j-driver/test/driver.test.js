@@ -191,8 +191,8 @@ describe('#unit driver', () => {
       )
       driver._homeDatabaseCallback('DEFAULT', 'neo4j')
       expect(driver.homeDatabaseCache.get('DEFAULT')).toBe('neo4j')
-      driver._homeDatabaseCallback('basic:hi', 'neo4j')
-      expect(driver.homeDatabaseCache.get('basic:hi')).toBe('neo4j')
+      driver._homeDatabaseCallback('impersonated:hi', 'neo4j')
+      expect(driver.homeDatabaseCache.get('impersonated:hi')).toBe('neo4j')
     })
 
     it('should change homedb entries with new info', () => {
@@ -587,8 +587,8 @@ describe('#integration driver', () => {
 
   describe('HomeDatabaseCache', () => {
     [['with driver auth', {}, 'DEFAULT'],
-      ['with session auth', { auth: sharedNeo4j.authToken }, 'basic:neo4j'],
-      ['with impersonated user', { impersonatedUser: 'neo4j' }, 'basic:neo4j']].forEach(([string, auth, key]) => {
+      ['with session auth', { auth: sharedNeo4j.authToken }, `{"credentials":"${process.env.TEST_NEO4J_PASS || 'password'}","principal":"${process.env.TEST_NEO4J_USER || 'neo4j'}","scheme":"basic"}`],
+      ['with impersonated user', { impersonatedUser: 'neo4j' }, 'impersonated:neo4j']].forEach(([string, auth, key]) => {
       it('should build home database cache ' + string, async () => {
         driver = neo4j.driver(
           `neo4j://${sharedNeo4j.hostnameWithBoltPort}`,
