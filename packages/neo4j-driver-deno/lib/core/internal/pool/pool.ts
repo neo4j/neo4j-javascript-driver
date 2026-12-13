@@ -30,6 +30,8 @@ type RemoveObserver<R extends unknown = unknown> = (resource: R) => void
 interface AcquisitionConfig { requireNew?: boolean }
 interface AcquisitionContext { startTime?: number, forceReAuth?: boolean, skipReAuth?: boolean, auth?: object, triggerValidation?: boolean }
 
+const POOL_CLOSED_ERROR_MESSAGE = 'Pool is closed, it is no more able to serve requests.'
+
 interface ConstructorParam<R extends unknown = unknown> {
   create?: Create<R>
   destroy?: Destroy<R>
@@ -191,6 +193,9 @@ class Pool<R extends unknown = unknown> {
    */
   async close (): Promise<void> {
     this._closed = true
+    // The pool is not able to serve the queued requests anymore, fail them right away
+    // instead of leaving them waiting for the acquisition timeout.
+    this._rejectPendingAcquireRequests()
     /**
      * The lack of Promise consuming was making the driver do not close properly in the scenario
      * captured at result.test.js:it('should handle missing onCompleted'). The test was timing out
@@ -249,7 +254,7 @@ class Pool<R extends unknown = unknown> {
 
   async _acquire (acquisitionContext: unknown, address: ServerAddress, requireNew: boolean): Promise<{ resource: R | null, pool: SingleAddressPool<R> }> {
     if (this._closed) {
-      throw newError('Pool is closed, it is no more able to serve requests.')
+      throw newError(POOL_CLOSED_ERROR_MESSAGE)
     }
 
     const key = address.asKey()
@@ -418,6 +423,23 @@ class Pool<R extends unknown = unknown> {
     }
   }
 
+  /**
+   * Reject all the acquire requests which are waiting in the queue.
+   *
+   * A request being processed at the moment is not in the queue, so it is not rejected here.
+   * Such request is rejected in {@link Pool._processPendingAcquireRequests} when it turns out
+   * that the pool can't serve it.
+   */
+  _rejectPendingAcquireRequests (): void {
+    const allRequests = this._acquireRequests
+    Object.keys(allRequests).forEach(key => {
+      const requests = allRequests[key]
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete allRequests[key]
+      requests.forEach(request => request.reject(newError(POOL_CLOSED_ERROR_MESSAGE)))
+    })
+  }
+
   _processPendingAcquireRequests (address: ServerAddress): void {
     const key = address.asKey()
     const requests = this._acquireRequests[key]
@@ -456,10 +478,16 @@ class Pool<R extends unknown = unknown> {
               // failed to acquire a valid resource from the pool
               // return the pending request back to the pool
               if (!pendingRequest.isCompleted()) {
-                if (this._acquireRequests[key] == null) {
-                  this._acquireRequests[key] = []
+                if (this._closed) {
+                  // the pool was closed while the request was being processed,
+                  // so the request can't be put back in the queue
+                  pendingRequest.reject(newError(POOL_CLOSED_ERROR_MESSAGE))
+                } else {
+                  if (this._acquireRequests[key] == null) {
+                    this._acquireRequests[key] = []
+                  }
+                  this._acquireRequests[key].unshift(pendingRequest)
                 }
-                this._acquireRequests[key].unshift(pendingRequest)
               }
             }
           }).catch(error => pendingRequest.reject(error))
