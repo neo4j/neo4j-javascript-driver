@@ -96,8 +96,8 @@ function asStringArray (
     const flattenedValue = flattenArray(value)
     for (let i = 0; i < flattenedValue.length; i++) {
       const element = flattenedValue[i]
-      // if it is undefined or null, ignore it
-      if (element !== undefined && element !== null) {
+      // if it is undefined, null or an empty string, ignore it
+      if (element !== undefined && element !== null && element !== '') {
         if (!util.isString(element)) {
           throw new TypeError(
             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
