@@ -71,6 +71,28 @@ describe('#unit Bookmarks', () => {
     expect(bookmarks.values()).toEqual([])
   })
 
+  it('should be possible to construct bookmarks from array with empty string', () => {
+    const bookmarks = new Bookmarks([''])
+
+    expect(bookmarks.isEmpty()).toBeTruthy()
+    expect(bookmarks.values()).toEqual([])
+    expect(bookmarks.asBeginTransactionParameters()).toEqual({})
+  })
+
+  it('should ignore empty strings in arrays with other bookmarks', () => {
+    const bookmarks = new Bookmarks([
+      '',
+      ['neo4j:bookmark:v1:tx1', ['']],
+      ''
+    ])
+
+    expect(bookmarks.isEmpty()).toBeFalsy()
+    expect(bookmarks.values()).toEqual(['neo4j:bookmark:v1:tx1'])
+    expect(bookmarks.asBeginTransactionParameters()).toEqual({
+      bookmarks: ['neo4j:bookmark:v1:tx1']
+    })
+  })
+
   it('should be possible to construct bookmarks from nested arrays', () => {
     const bookmarks = new Bookmarks([
       'neo4j:bookmark:v1:tx1',
