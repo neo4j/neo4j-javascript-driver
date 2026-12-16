@@ -233,32 +233,6 @@ describe('resultTransformers', () => {
         expect(() => transformerFactory(config))
           .toThrow(newError('Requires a map or/and a collect functions.'))
       })
-
-      // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-      function scenario () {
-        const resultStreamObserverMock = new ResultStreamObserverMock()
-        const query = 'Query'
-        const params = { a: 1 }
-        const meta = { db: 'adb' }
-        const result = new Result(Promise.resolve(resultStreamObserverMock), query, params)
-        const keys = ['a', 'b']
-        const rawRecord1 = [1, 2]
-        const rawRecord2 = [3, 4]
-        resultStreamObserverMock.onKeys(keys)
-        resultStreamObserverMock.onNext(rawRecord1)
-        resultStreamObserverMock.onNext(rawRecord2)
-        resultStreamObserverMock.onCompleted(meta)
-
-        return {
-          resultStreamObserverMock,
-          result,
-          meta,
-          params,
-          keys,
-          query,
-          rawRecords: [rawRecord1, rawRecord2]
-        }
-      }
     })
 
     describe('when results fail', () => {
@@ -271,7 +245,89 @@ describe('resultTransformers', () => {
 
         await expect(transformer(result)).rejects.toThrow(expectedError)
       })
+
+      it('should reject with the error thrown by map', async () => {
+        const { result } = scenario()
+        const expectedError = new Error('map error')
+        const map = jest.fn(() => { throw expectedError })
+        const collect = jest.fn((records: number[]) => records)
+
+        const transform = transformerFactory({ map, collect })
+
+        await expect(transform(result)).rejects.toThrow(expectedError)
+
+        expect(map).toHaveBeenCalledTimes(1)
+        expect(collect).not.toHaveBeenCalled()
+      })
+
+      it('should reject with the error thrown by map while the result is being streamed', async () => {
+        const resultStreamObserverMock = new ResultStreamObserverMock()
+        const result = new Result(Promise.resolve(resultStreamObserverMock), 'Query', { a: 1 })
+        const expectedError = new Error('map error')
+        const map = jest.fn(() => { throw expectedError })
+        const collect = jest.fn((records: number[]) => records)
+
+        const transform = transformerFactory({ map, collect })
+
+        const promise = transform(result)
+        // the subscription only happens once the stream observer is available
+        await new Promise(resolve => setImmediate(resolve))
+
+        resultStreamObserverMock.onKeys(['a', 'b'])
+
+        // the error must not escape to the stream observer
+        expect(() => resultStreamObserverMock.onNext([1, 2])).not.toThrow()
+
+        await expect(promise).rejects.toThrow(expectedError)
+
+        // the remaining records and the completion must not reach the callbacks
+        expect(() => resultStreamObserverMock.onNext([3, 4])).not.toThrow()
+        expect(() => resultStreamObserverMock.onCompleted({ db: 'adb' })).not.toThrow()
+
+        expect(map).toHaveBeenCalledTimes(1)
+        expect(collect).not.toHaveBeenCalled()
+      })
+
+      it('should reject with the error thrown by collect', async () => {
+        const { result, rawRecords } = scenario()
+        const expectedError = new Error('collect error')
+        const map = jest.fn((record) => record.get('a') as number)
+        const collect = jest.fn(() => { throw expectedError })
+
+        const transform = transformerFactory({ map, collect })
+
+        await expect(transform(result)).rejects.toThrow(expectedError)
+
+        expect(map).toHaveBeenCalledTimes(rawRecords.length)
+        expect(collect).toHaveBeenCalledTimes(1)
+      })
     })
+
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+    function scenario () {
+      const resultStreamObserverMock = new ResultStreamObserverMock()
+      const query = 'Query'
+      const params = { a: 1 }
+      const meta = { db: 'adb' }
+      const result = new Result(Promise.resolve(resultStreamObserverMock), query, params)
+      const keys = ['a', 'b']
+      const rawRecord1 = [1, 2]
+      const rawRecord2 = [3, 4]
+      resultStreamObserverMock.onKeys(keys)
+      resultStreamObserverMock.onNext(rawRecord1)
+      resultStreamObserverMock.onNext(rawRecord2)
+      resultStreamObserverMock.onCompleted(meta)
+
+      return {
+        resultStreamObserverMock,
+        result,
+        meta,
+        params,
+        keys,
+        query,
+        rawRecords: [rawRecord1, rawRecord2]
+      }
+    }
   })
 
   describe('.summary()', () => {

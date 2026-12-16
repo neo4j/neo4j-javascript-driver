@@ -326,14 +326,28 @@ function createMappedResultTransformer<R = Record, T = { records: R[], keys: str
   return async (result: Result) => {
     return await new Promise((resolve, reject) => {
       const state: { keys: string[], records: R[] } = { records: [], keys: [] }
+      // Set when a callback supplied by the user throws. The promise is already rejected at
+      // that point, so the remaining callbacks are skipped instead of being called with a
+      // partial result.
+      let failed = false
 
       result.subscribe({
         onKeys (keys: string[]) {
           state.keys = keys
         },
         onNext (record: Record) {
+          if (failed) {
+            return
+          }
           if (config.map != null) {
-            const mappedRecord = config.map(record)
+            let mappedRecord: R | undefined
+            try {
+              mappedRecord = config.map(record)
+            } catch (error) {
+              failed = true
+              reject(error)
+              return
+            }
             if (mappedRecord !== undefined) {
               state.records.push(mappedRecord)
             }
@@ -342,8 +356,16 @@ function createMappedResultTransformer<R = Record, T = { records: R[], keys: str
           }
         },
         onCompleted (summary: ResultSummary) {
+          if (failed) {
+            return
+          }
           if (config.collect != null) {
-            resolve(config.collect(state.records, summary, state.keys))
+            try {
+              resolve(config.collect(state.records, summary, state.keys))
+            } catch (error) {
+              failed = true
+              reject(error)
+            }
           } else {
             const obj = { records: state.records, summary, keys: state.keys }
             resolve(obj as unknown as T)
