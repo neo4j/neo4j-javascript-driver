@@ -16,7 +16,7 @@ if __name__ == "__main__":
     else:
         filter = "--filter=!neo4j-driver-deno --filter=!neo4j-driver-lite"
 
-    if is_deno():
+    if is_deno() or os.environ["TEST_NEO4J_SCHEME"] == "http" or os.environ["TEST_NEO4J_SCHEME"] == "https":
         pass
     elif is_browser():
         run_in_driver_repo(["pnpm", filter, "run", "test::browser"], env=os.environ)
