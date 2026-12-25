@@ -1733,6 +1733,21 @@ describe.each([
     expect(error).toBe(expectedError)
   })
 
+  it('should not fail with TypeError when rediscovery fails with an error with a numeric code', async () => {
+    // e.g. a token provider that rejects with a DOMException
+    const connectionProvider = newRoutingConnectionProviderWithFakeRediscovery(
+      new FakeRediscovery(null, new DOMException('no token within 3000 ms', 'TimeoutError')),
+      newPool()
+    )
+
+    const error = await connectionProvider
+      .acquireConnection({ accessMode: 'READ', database: null })
+      .catch(e => e)
+
+    expect(error.name).not.toEqual('TypeError')
+    expect(error.code).toEqual(SERVICE_UNAVAILABLE)
+  })
+
   it.each(usersDataSet)('should change error to retryable when error when TokenExpired happens and staticAuthTokenManager is not being used [user=%s]', async (user) => {
     const pool = newPool()
     const connectionProvider = newRoutingConnectionProvider(
